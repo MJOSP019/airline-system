@@ -1,0 +1,720 @@
+<div class="al-page">
+  <header class="al-topbar">
+    <div class="al-brand" (click)="activeTab = 'booking'">
+      <span class="al-logo-mark">✈</span>
+      <span>AeroLink Airlines</span>
+    </div>
+
+    <nav class="al-nav">
+      <button [class.active]="activeTab === 'booking'" (click)="activeTab = 'booking'">Vuelos</button>
+      <button [class.active]="activeTab === 'info'" (click)="activeTab = 'info'">Check-in</button>
+      <button [class.active]="activeTab === 'reports'" (click)="activeTab = 'reports'">Mis viajes</button>
+      <button [class.active]="activeTab === 'partners'" (click)="activeTab = 'partners'">Partners B2B</button>
+      <button [class.active]="activeTab === 'admin'" (click)="activeTab = 'admin'">Operación</button>
+      <button [class.active]="activeTab === 'users'" (click)="activeTab = 'users'">Usuarios</button>
+    </nav>
+
+    <div class="al-header-actions">
+      <button class="al-ghost">Español</button>
+      <button class="al-login" (click)="activeTab = 'users'">Iniciar sesión</button>
+    </div>
+  </header>
+
+  <main class="al-container">
+    <section class="al-booking-widget" *ngIf="activeTab === 'booking'">
+      <div class="trip-tabs">
+        <button class="active">Viaje redondo</button>
+        <button>Viaje sencillo</button>
+        <button>Multidestino</button>
+      </div>
+
+      <div class="quick-search">
+        <label class="search-box">
+          <span>Origen</span>
+          <select [(ngModel)]="search.originCode">
+            <option *ngFor="let a of airports" [value]="a.code">{{ a.code }} - {{ a.city }}</option>
+          </select>
+        </label>
+
+        <button class="swap-btn" type="button">⇄</button>
+
+        <label class="search-box">
+          <span>Destino</span>
+          <select [(ngModel)]="search.destinationCode">
+            <option *ngFor="let a of airports" [value]="a.code">{{ a.code }} - {{ a.city }}</option>
+          </select>
+        </label>
+
+        <label class="search-box">
+          <span>Fechas</span>
+          <input type="date" [(ngModel)]="search.departureDate">
+        </label>
+
+        <label class="search-box">
+          <span>Pasajeros</span>
+          <input type="number" min="1" [(ngModel)]="search.passengers">
+        </label>
+
+        <label class="search-box">
+          <span>Clase</span>
+          <select [(ngModel)]="search.seatType">
+            <option value="TURISTA">Económica</option>
+            <option value="BUSINESS">Business</option>
+          </select>
+        </label>
+
+        <button class="search-cta" (click)="searchFlights()" [disabled]="loading">
+          {{ loading ? 'Buscando...' : 'Buscar vuelos' }}
+        </button>
+      </div>
+    </section>
+
+    <section class="al-status-grid">
+      <article>
+        <span>Búsquedas</span>
+        <strong>{{ dashboard.totalSearches || 0 }}</strong>
+      </article>
+      <article>
+        <span>WEB</span>
+        <strong>{{ dashboard.webSearches || 0 }}</strong>
+      </article>
+      <article>
+        <span>Integración</span>
+        <strong>{{ dashboard.integrationSearches || 0 }}</strong>
+      </article>
+      <article>
+        <span>Reservas</span>
+        <strong>{{ dashboard.totalReservations || 0 }}</strong>
+      </article>
+      <article>
+        <span>Confirmadas</span>
+        <strong>{{ dashboard.confirmedReservations || 0 }}</strong>
+      </article>
+      <article>
+        <span>Canceladas</span>
+        <strong>{{ dashboard.canceledReservations || 0 }}</strong>
+      </article>
+    </section>
+
+    <div *ngIf="successMessage" class="al-alert success">
+      <span>{{ successMessage }}</span>
+      <a *ngIf="confirmedReservation" class="success-link" [href]="hotelPartnerUrl()" target="_blank" rel="noopener">
+        Ver hoteles aliados
+      </a>
+    </div>
+
+    <div *ngIf="errorMessage" class="al-alert error">
+      {{ errorMessage }}
+    </div>
+
+    <ng-container *ngIf="activeTab === 'booking'">
+      <div class="al-results-layout">
+        <aside class="filters-panel">
+          <button class="price-alert">🔔 Crear alerta de precios</button>
+
+          <section class="filter-card">
+            <div class="filter-head">
+              <h3>Filtros disponibles</h3>
+              <button type="button" (click)="search.minPrice = null; search.maxPrice = null; search.flightType = ''; search.minRating = null; searchFlights()">Limpiar</button>
+            </div>
+
+            <p class="filter-note">
+              Estos filtros sí están conectados al backend Java y consultan datos reales desde Oracle.
+            </p>
+
+            <div class="filter-group">
+              <h4>Tipo de vuelo</h4>
+              <select [(ngModel)]="search.flightType">
+                <option value="">Todos</option>
+                <option value="DIRECTO">Directo</option>
+                <option value="ESCALA">Escala</option>
+              </select>
+            </div>
+
+            <div class="filter-group">
+              <h4>Rango de precios</h4>
+              <div class="grid-2">
+                <input type="number" [(ngModel)]="search.minPrice" placeholder="Precio mínimo">
+                <input type="number" [(ngModel)]="search.maxPrice" placeholder="Precio máximo">
+              </div>
+              <div class="range-bar"><span></span></div>
+            </div>
+
+            <div class="filter-group">
+              <h4>Rating mínimo</h4>
+              <input type="number" min="0" max="5" step="0.1" [(ngModel)]="search.minRating" placeholder="Ej. 4">
+            </div>
+
+            <div class="filter-group">
+              <h4>Cabina</h4>
+              <select [(ngModel)]="search.seatType">
+                <option value="TURISTA">Económica / Turista</option>
+                <option value="BUSINESS">Business</option>
+              </select>
+            </div>
+
+            <div class="filter-group">
+              <h4>Canal</h4>
+              <select [(ngModel)]="search.source">
+                <option value="WEB">Portal Web</option>
+                <option value="INTEGRATION">Integración / Partner</option>
+              </select>
+            </div>
+
+            <div class="filter-group operator-box">
+              <h4>Aerolínea operadora</h4>
+              <div class="operator-chip">
+                <span class="airline-icon mini">✈</span>
+                <div>
+                  <strong>AeroLink Airlines</strong>
+                  <small>Proveedor propio del sistema</small>
+                </div>
+              </div>
+            </div>
+
+            <button class="blue-btn full" type="button" (click)="searchFlights()" [disabled]="loading">
+              Aplicar filtros
+            </button>
+          </section>
+        </aside>
+
+        <section class="results-main">
+          <div class="results-toolbar">
+            <div>
+              <span class="muted">Mostrando {{ flights.length || 0 }} vuelo(s)</span>
+              <h2>Vuelos de salida recomendados</h2>
+            </div>
+
+            <label class="sort-box">
+              Ordenar por
+              <select>
+                <option>Recomendados</option>
+                <option>Precio más bajo</option>
+                <option>Menor duración</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="signin-banner">
+            <strong>Inicia sesión y reserva un vuelo para acumular beneficios AeroLink</strong>
+            <button (click)="activeTab = 'users'">Iniciar sesión</button>
+          </div>
+
+          <div *ngIf="!flights.length" class="empty-results">
+            <strong>Realiza una búsqueda para ver vuelos disponibles.</strong>
+            <p>Los resultados aparecerán con precio, duración, disponibilidad, escalas y opciones de tarifa.</p>
+          </div>
+
+          <article class="flight-option" *ngFor="let flight of flights" [class.selected]="selectedFlight?.id === flight.id">
+            <div class="flight-company">
+              <span class="airline-icon">✈</span>
+              <div>
+                <strong>AeroLink Airlines</strong>
+                <small>{{ flight.flightCode }}</small>
+              </div>
+            </div>
+
+            <div class="flight-time">
+              <strong>{{ flight.departureTime }}</strong>
+              <span>{{ flight.originCode }}</span>
+              <small>{{ flight.originCity }}</small>
+            </div>
+
+            <div class="flight-duration">
+              <span>────────</span>
+              <strong>{{ flight.flightType === 'ESCALA' ? '1 escala' : 'Directo' }}</strong>
+              <small>{{ flight.scaleCity || 'Sin escala' }}</small>
+            </div>
+
+            <div class="flight-time">
+              <strong>{{ flight.arrivalTime }}</strong>
+              <span>{{ flight.destinationCode }}</span>
+              <small>{{ flight.destinationCity }}</small>
+            </div>
+
+            <div class="amenities">
+              <span>Wi‑Fi</span>
+              <span>Equipaje</span>
+              <span>★ {{ flight.ratingAverage | number:'1.1-1' }}</span>
+              <small>{{ flight.availableSeats }} asientos</small>
+            </div>
+
+            <div class="flight-price">
+              <strong>${{ flight.price | number:'1.0-2' }}</strong>
+              <small>por pasajero</small>
+              <button class="outline-btn" (click)="viewFlightDetail(flight)">
+                {{ selectedFlight?.id === flight.id ? 'Ocultar detalles' : 'Ver detalles' }}
+              </button>
+              <button class="blue-btn" (click)="reserveFlight(flight)" [disabled]="loading">Seleccionar</button>
+            </div>
+
+            <div class="flight-expanded" *ngIf="selectedFlight?.id === flight.id">
+              <div class="segment-card">
+                <p class="segment-label">IDA · {{ selectedFlight?.departureTime }}</p>
+
+                <div class="segment-row">
+                  <div class="segment-time">
+                    <strong>{{ selectedFlight?.departureTime }}</strong>
+                    <span>{{ selectedFlight?.originCode }}</span>
+                    <small>{{ selectedFlight?.originCity }}</small>
+                  </div>
+
+                  <div class="segment-line">
+                    <span>{{ selectedFlight?.flightType }}</span>
+                  </div>
+
+                  <div class="segment-time right">
+                    <strong>{{ selectedFlight?.arrivalTime }}</strong>
+                    <span>{{ selectedFlight?.destinationCode }}</span>
+                    <small>{{ selectedFlight?.destinationCity }}</small>
+                  </div>
+
+                  <div class="segment-services">
+                    <strong>{{ selectedFlight?.aircraft }}</strong>
+                    <span>Cabina {{ selectedFlight?.seatType }}</span>
+                    <span>Puerta {{ selectedFlight?.gate }}</span>
+                    <span>{{ selectedFlight?.baggageInfo }}</span>
+                  </div>
+                </div>
+
+                <div class="layover" *ngIf="selectedFlight?.scaleCity">
+                  Escala en {{ selectedFlight?.scaleCity }}
+                </div>
+              </div>
+
+              <section class="fare-selection">
+                <h3>Elige tu tarifa</h3>
+                <p>Los precios son por pasajero e incluyen impuestos y cargos simulados.</p>
+
+                <div class="fare-grid">
+                  <article class="fare-card">
+                    <h4>Económica Básica</h4>
+                    <strong>${{ flight.price | number:'1.0-2' }}</strong>
+                    <ul>
+                      <li>Artículo personal incluido</li>
+                      <li>Equipaje de mano incluido</li>
+                      <li>No reembolsable</li>
+                      <li>Cambios con cargo</li>
+                    </ul>
+                    <button class="outline-btn" (click)="reserveFlight(flight)">Elegir tarifa</button>
+                  </article>
+
+                  <article class="fare-card">
+                    <h4>Económica Flex</h4>
+                    <strong>${{ (flight.price + 150) | number:'1.0-2' }}</strong>
+                    <ul>
+                      <li>Selección de asiento incluida</li>
+                      <li>1 equipaje documentado</li>
+                      <li>Cambios permitidos</li>
+                      <li>Prioridad estándar</li>
+                    </ul>
+                    <button class="outline-btn" (click)="reserveFlight(flight)">Elegir tarifa</button>
+                  </article>
+
+                  <article class="fare-card featured">
+                    <span class="popular">Más popular</span>
+                    <h4>Business</h4>
+                    <strong>${{ (flight.price + 650) | number:'1.0-2' }}</strong>
+                    <ul>
+                      <li>2 equipajes documentados</li>
+                      <li>Abordaje prioritario</li>
+                      <li>Asiento preferente</li>
+                      <li>Acceso sala VIP</li>
+                    </ul>
+                    <button class="blue-btn" (click)="reserveFlight(flight)">Elegir tarifa</button>
+                  </article>
+                </div>
+              </section>
+
+              <section class="reviews-panel">
+                <div class="reviews-form">
+                  <h3>Comentarios y rating</h3>
+                  <div class="grid-3">
+                    <input type="text" [(ngModel)]="reviewForm.userName" placeholder="Nombre">
+                    <input type="email" [(ngModel)]="reviewForm.email" placeholder="Correo">
+                    <input type="number" min="1" max="5" [(ngModel)]="reviewForm.rating" placeholder="Rating">
+                  </div>
+                  <textarea [(ngModel)]="reviewForm.commentText" placeholder="Escribe tu comentario del vuelo"></textarea>
+                  <button class="blue-btn" (click)="addReview()">Publicar comentario</button>
+                </div>
+
+                <div class="reviews-list">
+                  <article class="review-card" *ngFor="let review of reviews">
+                    <strong>{{ review.userName }}</strong>
+                    <span *ngIf="review.rating !== null">★ {{ review.rating }}</span>
+                    <p>{{ review.commentText }}</p>
+                    <small>{{ review.email }} · {{ review.createdAt }}</small>
+                  </article>
+                </div>
+              </section>
+            </div>
+          </article>
+
+          <section class="passenger-checkout">
+            <div class="checkout-card">
+              <h2>Datos del pasajero</h2>
+              <p>Completa la información requerida para emitir el boleto.</p>
+
+              <div class="grid-3">
+                <label>Nombres <input type="text" [(ngModel)]="traveler.firstName"></label>
+                <label>Apellidos <input type="text" [(ngModel)]="traveler.lastName"></label>
+                <label>Correo <input type="email" [(ngModel)]="traveler.email"></label>
+                <label>Fecha nacimiento <input type="date" [(ngModel)]="traveler.dateOfBirth"></label>
+                <label>Nacionalidad <input type="text" [(ngModel)]="traveler.nationality"></label>
+              </div>
+            </div>
+
+            <div class="checkout-card">
+              <h2>Pago</h2>
+              <p>Datos de cobro para el checkout simulado.</p>
+
+              <div class="grid-3">
+                <label>Tarjeta <input type="text" [(ngModel)]="payment.cardNumber"></label>
+                <label>CVV <input type="text" [(ngModel)]="payment.cvv"></label>
+                <label>Nombre en tarjeta <input type="text" [(ngModel)]="payment.cardHolderName"></label>
+                <label>Dirección de cobro <input type="text" [(ngModel)]="payment.billingAddress"></label>
+              </div>
+            </div>
+          </section>
+
+          <section class="receipt-panel" id="receipt" *ngIf="confirmedReservation">
+            <p class="receipt-kicker">Página de agradecimiento · boleto aéreo</p>
+            <h2>Gracias por comprar con AeroLink Airlines</h2>
+            <p>Tu boleto fue confirmado y puedes consultarlo con el código único de reserva.</p>
+
+            <div class="receipt-grid">
+              <div><span>Código</span><strong>{{ confirmedReservation.reservationCode }}</strong></div>
+              <div><span>Vuelo</span><strong>{{ confirmedReservation.flightCode }}</strong></div>
+              <div><span>Pasajeros</span><strong>{{ confirmedReservation.passengers }}</strong></div>
+              <div><span>Total</span><strong>${{ confirmedReservation.totalAmount | number:'1.0-2' }}</strong></div>
+            </div>
+
+            <div class="receipt-actions">
+              <button class="outline-btn" (click)="printReceipt()">Imprimir comprobante</button>
+              <button class="outline-btn" (click)="downloadPdf(confirmedReservation.reservationCode)">Descargar PDF</button>
+              <button class="gold-btn" (click)="generateHotelToken(confirmedReservation.reservationCode)">Ver hoteles aliados para este viaje</button>
+            </div>
+          </section>
+
+          <section class="lookup-card">
+            <h2>Consulta o cancela tu reserva</h2>
+            <div class="lookup-row">
+              <input type="text" [(ngModel)]="reservationCode" placeholder="Ej. F-20260427-ABC123">
+              <button class="gold-btn" (click)="getReservation()">Consultar reserva</button>
+            </div>
+
+            <article class="reservation-card" *ngIf="reservationDetail">
+              <div>
+                <p class="code">{{ reservationDetail.reservationCode }}</p>
+                <h3>{{ reservationDetail.flightCode }} · {{ reservationDetail.originCity }} → {{ reservationDetail.destinationCity }}</h3>
+                <p>{{ reservationDetail.firstName }} {{ reservationDetail.lastName }} · {{ reservationDetail.email }}</p>
+                <p>{{ reservationDetail.passengers }} pasajeros · Total: ${{ reservationDetail.totalAmount | number:'1.0-2' }}</p>
+              </div>
+              <div class="reservation-side">
+                <strong>{{ reservationDetail.status }}</strong>
+                <button class="danger-btn" (click)="cancelReservation()">Cancelar y liberar asientos</button>
+                <a class="outline-link" [href]="hotelPartnerUrl()" target="_blank" rel="noopener">Ver hoteles aliados</a>
+              </div>
+            </article>
+          </section>
+        </section>
+
+        <aside class="trip-summary">
+          <section class="summary-card sticky">
+            <h3>Resumen de tu viaje</h3>
+            <p>{{ search.passengers }} pasajero(s)</p>
+
+            <div class="summary-line">
+              <span>Ruta</span>
+              <strong>{{ search.originCode }} → {{ search.destinationCode }}</strong>
+            </div>
+
+            <div class="summary-line">
+              <span>Fecha</span>
+              <strong>{{ search.departureDate }}</strong>
+            </div>
+
+            <div class="summary-line">
+              <span>Cabina</span>
+              <strong>{{ search.seatType === 'BUSINESS' ? 'Business' : 'Económica' }}</strong>
+            </div>
+
+            <hr>
+
+            <div class="summary-line">
+              <span>Tarifa</span>
+              <strong>{{ flights.length ? ('$' + (flights[0].price | number:'1.0-2')) : 'Pendiente' }}</strong>
+            </div>
+
+            <div class="summary-line">
+              <span>Impuestos y cargos</span>
+              <strong>{{ flights.length ? ('$' + ((flights[0].price * 0.18) | number:'1.0-2')) : 'Pendiente' }}</strong>
+            </div>
+
+            <div class="summary-total">
+              <span>Total estimado</span>
+              <strong>{{ flights.length ? ('$' + ((flights[0].price * 1.18) | number:'1.0-2')) : 'Pendiente' }}</strong>
+            </div>
+
+            <button class="blue-btn full" type="button">Continuar a datos del pasajero</button>
+          </section>
+
+          <section class="support-card green">
+            <strong>Cancelación flexible</strong>
+            <p>Puedes cancelar dentro de las 24 horas posteriores a la reserva según políticas del boleto.</p>
+          </section>
+
+          <section class="support-card">
+            <strong>¿Necesitas ayuda?</strong>
+            <p>Soporte AeroLink disponible para consultas de reserva, cambios y cancelaciones.</p>
+          </section>
+
+          <section class="support-card">
+            <strong>Datos protegidos</strong>
+            <p>El checkout usa validación demo y registra la compra en Oracle.</p>
+          </section>
+        </aside>
+      </div>
+    </ng-container>
+
+    <ng-container *ngIf="activeTab === 'info'">
+      <section class="info-hero">
+        <h1>Información para viajar con AeroLink</h1>
+        <p>Todo lo que necesitas saber antes de abordar: check-in, equipaje, seguridad, destinos y hoteles aliados.</p>
+      </section>
+
+      <section class="info-grid">
+        <article>
+          <h3>Proceso de check-in</h3>
+          <p>Check-in web disponible 24 horas antes del vuelo. Para vuelos internacionales se recomienda llegar 3 horas antes.</p>
+        </article>
+        <article>
+          <h3>Reglas de abordaje</h3>
+          <p>Abordaje por grupos, documento de identificación y pase de abordar obligatorios antes del ingreso.</p>
+        </article>
+        <article>
+          <h3>Tipos de asiento</h3>
+          <p>Turista para viajes flexibles. Business para prioridad, mayor espacio y atención preferente.</p>
+        </article>
+        <article>
+          <h3>Equipaje</h3>
+          <p>Incluye artículo personal y equipaje de mano de 10kg. El equipaje documentado depende de la tarifa.</p>
+        </article>
+        <article>
+          <h3>Destinos turísticos</h3>
+          <p>Miami, Ciudad de México, Madrid, San Salvador y Ciudad de Guatemala.</p>
+        </article>
+        <article>
+          <h3>Hoteles partners</h3>
+          <p>HotelChain Collection permite descuentos empresariales asociados a reservas de vuelo.</p>
+        </article>
+        <article>
+          <h3>Reglas de seguridad</h3>
+          <p>No portar objetos restringidos. Líquidos y dispositivos según normativa aeroportuaria.</p>
+        </article>
+      </section>
+    </ng-container>
+
+    <ng-container *ngIf="activeTab === 'admin'">
+      <section class="admin-shell">
+        <div class="admin-header">
+          <div>
+            <h1>Operación aérea</h1>
+            <p>Administra vuelos, inventario, disponibilidad y cancelaciones operativas.</p>
+          </div>
+          <span>{{ adminFlights.length }} vuelos registrados</span>
+        </div>
+
+        <div *ngIf="adminMessage" class="al-alert success">{{ adminMessage }}</div>
+
+        <section class="admin-form">
+          <div class="grid-4">
+            <label>Código <input type="text" [(ngModel)]="adminFlight.flightCode"></label>
+            <label>Origen <select [(ngModel)]="adminFlight.originCode"><option *ngFor="let a of airports" [value]="a.code">{{ a.code }} - {{ a.city }}</option></select></label>
+            <label>Destino <select [(ngModel)]="adminFlight.destinationCode"><option *ngFor="let a of airports" [value]="a.code">{{ a.code }} - {{ a.city }}</option></select></label>
+            <label>Salida <input type="datetime-local" [(ngModel)]="adminFlight.departureTime"></label>
+            <label>Llegada <input type="datetime-local" [(ngModel)]="adminFlight.arrivalTime"></label>
+            <label>Asiento <select [(ngModel)]="adminFlight.seatType"><option value="TURISTA">Turista</option><option value="BUSINESS">Business</option></select></label>
+            <label>Tipo <select [(ngModel)]="adminFlight.flightType"><option value="DIRECTO">Directo</option><option value="ESCALA">Escala</option></select></label>
+            <label>Escala <input type="text" [(ngModel)]="adminFlight.scaleCity"></label>
+            <label>Precio <input type="number" [(ngModel)]="adminFlight.price"></label>
+            <label>Asientos totales <input type="number" [(ngModel)]="adminFlight.totalSeats"></label>
+            <label>Reservados <input type="number" [(ngModel)]="adminFlight.reservedSeats"></label>
+            <label>Rating <input type="number" min="0" max="5" step="0.1" [(ngModel)]="adminFlight.ratingAverage"></label>
+            <label>Equipaje <input type="text" [(ngModel)]="adminFlight.baggageInfo"></label>
+            <label>Aeronave <input type="text" [(ngModel)]="adminFlight.aircraft"></label>
+            <label>Puerta <input type="text" [(ngModel)]="adminFlight.gate"></label>
+            <label class="check"><input type="checkbox" [(ngModel)]="adminFlight.active"> Activo</label>
+          </div>
+          <button class="blue-btn" (click)="saveAdminFlight()" [disabled]="adminLoading">{{ adminFlight.id > 0 ? 'Actualizar vuelo' : 'Crear vuelo' }}</button>
+          <button class="soft-btn" (click)="resetAdminForm()">Nuevo</button>
+        </section>
+
+        <section class="admin-list">
+          <label>Motivo para cancelar vuelo completo <input type="text" [(ngModel)]="cancelReason"></label>
+
+          <article class="admin-flight-card" *ngFor="let flight of adminFlights">
+            <div>
+              <p class="code">{{ flight.flightCode }} · <span [class.inactive]="!flight.active">{{ flight.active ? 'ACTIVO' : 'INACTIVO' }}</span></p>
+              <h3>{{ flight.originCity }} → {{ flight.destinationCity }}</h3>
+              <p>{{ flight.departureTime }} · ${{ flight.price }} · {{ flight.availableSeats }} disponibles</p>
+              <p *ngIf="flight.cancelReason">Motivo: {{ flight.cancelReason }}</p>
+            </div>
+            <div class="admin-actions">
+              <button class="gold-btn" (click)="editAdminFlight(flight)">Editar</button>
+              <button class="gold-btn" *ngIf="flight.active" (click)="deactivateFlight(flight)">Desactivar</button>
+              <button class="gold-btn" *ngIf="!flight.active" (click)="reactivateFlight(flight)">Reactivar</button>
+              <button class="danger-btn" *ngIf="flight.active" (click)="cancelFlightByAirline(flight)">Cancelar vuelo completo</button>
+            </div>
+          </article>
+        </section>
+      </section>
+    </ng-container>
+
+    <ng-container *ngIf="activeTab === 'partners'">
+      <section class="admin-shell">
+        <div class="admin-header">
+          <div>
+            <h1>Clientes empresariales / WebService</h1>
+            <p>Configura partners con API Key, descuento y callback para notificaciones simuladas.</p>
+          </div>
+        </div>
+
+        <div *ngIf="adminMessage" class="al-alert success">{{ adminMessage }}</div>
+
+        <section class="admin-form">
+          <div class="grid-4">
+            <label>Código partner <input type="text" [(ngModel)]="partnerForm.partnerCode"></label>
+            <label>Nombre <input type="text" [(ngModel)]="partnerForm.name"></label>
+            <label>API Key <input type="text" [(ngModel)]="partnerForm.apiKey"></label>
+            <label>Descuento % <input type="number" [(ngModel)]="partnerForm.discountPercent"></label>
+            <label>Correo contacto <input type="email" [(ngModel)]="partnerForm.contactEmail"></label>
+            <label>Callback URL <input type="text" [(ngModel)]="partnerForm.callbackUrl"></label>
+            <label class="check"><input type="checkbox" [(ngModel)]="partnerForm.active"> Activo</label>
+          </div>
+          <button class="blue-btn" (click)="savePartner()">{{ partnerForm.id > 0 ? 'Actualizar partner' : 'Crear partner' }}</button>
+          <button class="soft-btn" (click)="resetPartnerForm()">Nuevo partner</button>
+        </section>
+
+        <section class="admin-list">
+          <article class="admin-flight-card" *ngFor="let p of partners">
+            <div>
+              <p class="code">{{ p.partnerCode }} · <span [class.inactive]="!p.active">{{ p.active ? 'ACTIVO' : 'INACTIVO' }}</span></p>
+              <h3>{{ p.name }}</h3>
+              <p>{{ p.contactEmail }} · Descuento: {{ p.discountPercent }}%</p>
+              <p>Callback: {{ p.callbackUrl || 'Sin callback configurado' }}</p>
+            </div>
+            <div class="admin-actions">
+              <button class="gold-btn" (click)="editPartner(p)">Editar</button>
+              <button class="danger-btn" *ngIf="p.active" (click)="deactivatePartner(p)">Desactivar</button>
+            </div>
+          </article>
+        </section>
+      </section>
+    </ng-container>
+
+    <ng-container *ngIf="activeTab === 'users'">
+      <section class="admin-shell">
+        <div class="admin-header">
+          <div>
+            <h1>Módulo de usuarios</h1>
+            <p>Registro con captcha, login demo y administración de roles.</p>
+          </div>
+        </div>
+
+        <div *ngIf="authMessage" class="al-alert success">{{ authMessage }}</div>
+
+        <section class="two-panels">
+          <article class="admin-form">
+            <h2>Login</h2>
+            <div class="grid-3">
+              <label>Correo <input type="email" [(ngModel)]="loginForm.email"></label>
+              <label>Password <input type="password" [(ngModel)]="loginForm.password"></label>
+              <label>Token demo <input type="text" [value]="authToken" readonly></label>
+            </div>
+            <button class="blue-btn" (click)="loginUser()">Iniciar sesión</button>
+          </article>
+
+          <article class="admin-form">
+            <h2>Registro de visitante</h2>
+            <div class="grid-4">
+              <label>Correo <input type="email" [(ngModel)]="registerForm.email"></label>
+              <label>Password <input type="password" [(ngModel)]="registerForm.password"></label>
+              <label>Nombres <input type="text" [(ngModel)]="registerForm.firstName"></label>
+              <label>Apellidos <input type="text" [(ngModel)]="registerForm.lastName"></label>
+              <label>Edad <input type="number" [(ngModel)]="registerForm.age"></label>
+              <label>País <input type="text" [(ngModel)]="registerForm.country"></label>
+              <label>Pasaporte <input type="text" [(ngModel)]="registerForm.passportNumber"></label>
+              <label>Captcha demo <input type="text" [(ngModel)]="registerForm.captcha"></label>
+            </div>
+            <button class="blue-btn" (click)="registerUser()">Registrar usuario</button>
+          </article>
+        </section>
+
+        <section class="admin-list">
+          <article class="admin-flight-card" *ngFor="let u of users">
+            <div>
+              <p class="code">{{ u.role }} · {{ u.active ? 'ACTIVO' : 'INACTIVO' }}</p>
+              <h3>{{ u.firstName }} {{ u.lastName }}</h3>
+              <p>{{ u.email }} · {{ u.country }} · Pasaporte: {{ u.passportNumber }}</p>
+            </div>
+            <div class="admin-actions">
+              <select #roleSelect [value]="u.role">
+                <option value="REGISTERED">REGISTERED</option>
+                <option value="ADMIN">ADMIN</option>
+                <option value="EMPLOYEE">EMPLOYEE</option>
+                <option value="WEBSERVICE">WEBSERVICE</option>
+              </select>
+              <button class="gold-btn" (click)="updateUserRole(u, roleSelect.value)">Actualizar rol</button>
+            </div>
+          </article>
+        </section>
+      </section>
+    </ng-container>
+
+    <ng-container *ngIf="activeTab === 'reports'">
+      <section class="admin-shell">
+        <div class="admin-header">
+          <div>
+            <h1>Reportería y notificaciones</h1>
+            <p>Dashboard, exportación CSV, auditoría y notificaciones simuladas.</p>
+          </div>
+        </div>
+
+        <section class="report-card">
+          <div class="lookup-row">
+            <input type="email" [(ngModel)]="reportEmail" placeholder="correo para exportación simulada">
+            <button class="gold-btn" (click)="exportSearchesCsv()">Exportar búsquedas CSV</button>
+            <button class="soft-btn" (click)="sendPendingNotifications()">Marcar notificaciones enviadas</button>
+          </div>
+
+          <div class="report-bars">
+            <div>
+              <span>WEB</span>
+              <div class="bar"><i [style.width.%]="dashboard.totalSearches ? (dashboard.webSearches / dashboard.totalSearches * 100) : 0"></i></div>
+            </div>
+            <div>
+              <span>Integración</span>
+              <div class="bar"><i [style.width.%]="dashboard.totalSearches ? (dashboard.integrationSearches / dashboard.totalSearches * 100) : 0"></i></div>
+            </div>
+            <div>
+              <span>Canceladas</span>
+              <div class="bar"><i [style.width.%]="dashboard.totalReservations ? (dashboard.canceledReservations / dashboard.totalReservations * 100) : 0"></i></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="admin-list">
+          <button class="soft-btn" (click)="loadNotifications()">Actualizar bitácora</button>
+
+          <article class="notification-card" *ngFor="let n of notifications">
+            <strong>{{ n.notificationType }} · {{ n.sentStatus }}</strong>
+            <p>{{ n.subject }}</p>
+            <p>{{ n.body }}</p>
+            <small>{{ n.relatedCode }} · {{ n.createdAt }}</small>
+          </article>
+        </section>
+      </section>
+    </ng-container>
+  </main>
+</div>
